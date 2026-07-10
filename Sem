@@ -1,0 +1,192 @@
+# Factor Analysis and Structural Equation Modeling in R
+
+This example demonstrates how to conduct:
+
+1. Exploratory factor analysis using the `psych` package
+2. Confirmatory factor analysis using the `lavaan` package
+3. Structural equation modeling using the `lavaan` package
+
+## Install and Load Packages
+
+```r
+# Install packages if necessary
+install.packages(c("psych", "lavaan"))
+
+# Load packages
+library(psych)
+library(lavaan)
+```
+
+## Load the Data
+
+The `HolzingerSwineford1939` dataset is included with the `lavaan` package. It contains nine cognitive test variables.
+
+```r
+# Load the example dataset
+data("HolzingerSwineford1939")
+
+# Select the nine test variables
+factor_data <- HolzingerSwineford1939[, paste0("x", 1:9)]
+
+# View the first six rows
+head(factor_data)
+
+# Examine descriptive statistics
+describe(factor_data)
+```
+
+## Determine the Number of Factors
+
+Parallel analysis compares the observed eigenvalues with eigenvalues obtained from simulated data.
+
+```r
+fa.parallel(
+  factor_data,
+  fa = "fa",
+  fm = "ml"
+)
+```
+
+## Exploratory Factor Analysis
+
+A three-factor exploratory factor analysis is estimated using maximum likelihood extraction and oblique rotation.
+
+```r
+efa_model <- fa(
+  factor_data,
+  nfactors = 3,
+  rotate = "oblimin",
+  fm = "ml"
+)
+
+# Display factor loadings
+print(
+  efa_model$loadings,
+  cutoff = 0.30
+)
+
+# Display the complete results
+summary(efa_model)
+```
+
+## Confirmatory Factor Analysis
+
+The confirmatory factor analysis includes three latent factors:
+
+- `Visual`
+- `Textual`
+- `Speed`
+
+```r
+cfa_syntax <- '
+  Visual  =~ x1 + x2 + x3
+  Textual =~ x4 + x5 + x6
+  Speed   =~ x7 + x8 + x9
+'
+
+cfa_model <- cfa(
+  model = cfa_syntax,
+  data = HolzingerSwineford1939,
+  estimator = "MLR",
+  missing = "fiml"
+)
+
+summary(
+  cfa_model,
+  standardized = TRUE,
+  fit.measures = TRUE
+)
+```
+
+## Examine Model-Fit Statistics
+
+```r
+fitMeasures(
+  cfa_model,
+  c(
+    "chisq",
+    "df",
+    "pvalue",
+    "cfi",
+    "tli",
+    "rmsea",
+    "srmr"
+  )
+)
+```
+
+Common guidelines for evaluating model fit include:
+
+| Fit statistic | General guideline |
+|---|---:|
+| CFI | ≥ 0.90 |
+| TLI | ≥ 0.90 |
+| RMSEA | ≤ 0.08 |
+| SRMR | ≤ 0.08 |
+
+These values should be interpreted together rather than treated as strict cutoff rules.
+
+## Structural Equation Model
+
+The following model tests whether the `Visual` and `Textual` latent variables predict the `Speed` latent variable.
+
+```r
+sem_syntax <- '
+  # Measurement model
+  Visual  =~ x1 + x2 + x3
+  Textual =~ x4 + x5 + x6
+  Speed   =~ x7 + x8 + x9
+
+  # Structural model
+  Speed ~ Visual + Textual
+
+  # Covariance between predictors
+  Visual ~~ Textual
+'
+
+sem_model <- sem(
+  model = sem_syntax,
+  data = HolzingerSwineford1939,
+  estimator = "MLR",
+  missing = "fiml"
+)
+
+summary(
+  sem_model,
+  standardized = TRUE,
+  fit.measures = TRUE,
+  rsquare = TRUE
+)
+```
+
+## Extract Standardized Results
+
+```r
+standardized_results <- standardizedSolution(sem_model)
+
+standardized_results
+```
+
+## Extract Structural Paths
+
+```r
+structural_paths <- subset(
+  standardized_results,
+  op == "~"
+)
+
+structural_paths
+```
+
+## Modification Indices
+
+Modification indices can identify potential areas of model misfit. Any changes should be theoretically justified.
+
+```r
+modification_indices <- modificationIndices(
+  sem_model,
+  sort = TRUE
+)
+
+head(modification_indices, 10)
+```
